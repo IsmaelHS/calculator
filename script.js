@@ -1,22 +1,8 @@
-// Track entries
-let rightOp = null;
-let leftOp = null;
+import { calculate, percentage } from "./calculator.js";
+// Store result
 let result = null;
 
 // Create the operations
-const add = (a, b) => {
-  return a + b;
-};
-const subtract = (a, b) => {
-  return a - b;
-};
-const multiply = (a, b) => {
-  return a * b;
-};
-const divide = (a, b) => {
-  return a / b;
-};
-
 // Create the digits' pad
 const digits = ["7", "8", "9", "4", "5", "6", "1", "2", "3", "%", "0", "."];
 const digitPad = digits.map((digit) => {
@@ -75,8 +61,34 @@ resClr.appendChild(equal);
 const inputDisplay = document.querySelector(".input-display");
 let userInput = "";
 digitDiv.addEventListener("click", (event) => {
-  resultDisplay.textContent = "";
   const entry = event.target.textContent;
+
+  // Ignore clicks that are not on a button
+  if (event.target.tagName !== "BUTTON") return;
+
+  resultDisplay.textContent = "";
+
+  // Handle percentage input
+  if (entry === "%") {
+    const lastInput = userInput[userInput.length - 1];
+
+    // Percentage requires a valid preceding number
+    if (
+      !userInput ||
+      operators.includes(lastInput) ||
+      userInput.includes("%")
+    ) {
+      return;
+    }
+
+    userInput += "%";
+    inputDisplay.textContent = userInput;
+    return;
+  }
+
+  // Prevent adding digits after a percentage
+  if (userInput.endsWith("%")) return;
+
   // Check if input after the last operator is decimal
   let op = [...userInput].find((a) => operators.includes(a));
   let isDecimal;
@@ -150,114 +162,97 @@ backspace.addEventListener("click", () => {
 
 // Create logic for computation.
 function compute(input) {
-  let arr = [];
-  // Addition.
-  if (input.includes("+")) {
-    arr = input.split("+");
-    leftOp = Number(arr[0]);
-    rightOp = Number(arr[1]);
-    result = add(leftOp, rightOp);
+  // Find the mathematical operator
+  const operator = operators.find((op) => input.includes(op));
+
+  // Handle standalone percentage: 50% = 0.5
+  if (!operator) {
+    if (input.endsWith("%")) {
+      result = percentage(Number(input.slice(0, -1)));
+      return result;
+    }
+
+    result = Number(input);
+    return result;
   }
-  // Subtraction
-  if (input.includes("-")) {
-    arr = input.split("-");
-    leftOp = Number(arr[0]);
-    rightOp = Number(arr[1]);
-    result = subtract(leftOp, rightOp);
-  }
-  // Multiplication
-  if (input.includes("×")) {
-    arr = input.split("×");
-    leftOp = Number(arr[0]);
-    rightOp = Number(arr[1]);
-    result = multiply(leftOp, rightOp);
-  }
-  // Division
-  if (input.includes("÷")) {
-    arr = input.split("÷");
-    leftOp = Number(arr[0]);
-    rightOp = Number(arr[1]);
-    result = divide(leftOp, rightOp);
-  }
+
+  // Extract the two operands
+  const [left, right] = input.split(operator);
+
+  // Detect percentage operands
+  const leftIsPercentage = left.endsWith("%");
+  const rightIsPercentage = right.endsWith("%");
+
+  const leftValue = leftIsPercentage
+    ? percentage(Number(left.slice(0, -1)))
+    : Number(left);
+
+  const rightValue = rightIsPercentage
+    ? Number(right.slice(0, -1))
+    : Number(right);
+
+  // Calculate the result
+  result = calculate(leftValue, operator, rightValue, rightIsPercentage);
+
+  return result;
 }
 
 // Create logic for operators
 opDiv.addEventListener("click", (event) => {
+  if (event.target.tagName !== "BUTTON") return;
+
   resultDisplay.textContent = "";
-  key = event.target.textContent;
-  // Prevent 2 consecutive or leading operator inputs.
+
+  const key = event.target.textContent;
   const lastInput = userInput[userInput.length - 1];
-  if (userInput) {
-    // Check if the input is already a valid operation
-    const isValidOp =
-      [...userInput].some((a) => operators.includes(a)) &&
-      !operators.includes(lastInput);
-    switch (key) {
-      case "+":
-        if (operators.includes(lastInput)) {
-          // Update the last entry if it's an operator.
-          userInput = userInput.slice(0, -1) + "+";
-        } else {
-          if (isValidOp) {
-            // Compute the input if it's a valid operation.
-            compute(userInput);
-            userInput = String(result);
-          }
-          userInput = userInput + "+";
-        }
-        break;
-      case "-":
-        if (operators.includes(lastInput)) {
-          userInput = userInput.slice(0, -1) + "-";
-        } else {
-          if (isValidOp) {
-            compute(userInput);
-            userInput = String(result);
-          }
-          userInput = userInput + "-";
-        }
-        break;
-      case "×":
-        if (operators.includes(lastInput)) {
-          userInput = userInput.slice(0, -1) + "×";
-        } else {
-          if (isValidOp) {
-            compute(userInput);
-            userInput = String(result);
-          }
-          userInput = userInput + "×";
-        }
-        break;
-      case "÷":
-        if (operators.includes(lastInput)) {
-          userInput = userInput.slice(0, -1) + "÷";
-        } else {
-          if (isValidOp) {
-            compute(userInput);
-            userInput = String(result);
-          }
-          userInput = userInput + "÷";
-        }
-        break;
-      default:
-        break;
+
+  if (!userInput) return;
+
+  // Replace the previous operator if necessary
+  if (operators.includes(lastInput)) {
+    userInput = userInput.slice(0, -1) + key;
+  } else {
+    // Compute the previous operation before chaining
+    const hasOperator = operators.some((op) => userInput.includes(op));
+
+    if (hasOperator) {
+      try {
+        compute(userInput);
+        userInput = String(result);
+      } catch (error) {
+        resultDisplay.textContent = "Error";
+        return;
+      }
     }
+
+    userInput += key;
   }
+
   inputDisplay.textContent = userInput;
 });
 
 // Add logic to get and display result.
 const resultDisplay = document.querySelector(".result-display");
+
 equal.addEventListener("click", () => {
-  // Check if the input is a valid operation and perform the operation.
+  if (!userInput) return;
+
   const lastInput = userInput[userInput.length - 1];
-  const isValidOp =
-    [...userInput].some((a) => operators.includes(a)) &&
-    !operators.includes(lastInput);
-  if (isValidOp) {
+
+  // Do not calculate incomplete expressions
+  if (operators.includes(lastInput)) return;
+
+  try {
     compute(userInput);
+
+    inputDisplay.textContent = "";
     userInput = "";
-    inputDisplay.textContent = userInput;
+
     resultDisplay.textContent = result;
+  } catch (error) {
+    inputDisplay.textContent = "";
+    userInput = "";
+
+    resultDisplay.textContent = "Error";
   }
 });
