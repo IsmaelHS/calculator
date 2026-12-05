@@ -5,7 +5,7 @@ import { calculate, percentage } from "./calculator.js";
 
 // Normal calculations
 test("200 + 10 should return 210", () => {
-  assert.equal(calculate(200, "+", 10), 220);
+  assert.equal(calculate(200, "+", 10), 210);
 });
 
 test("200 - 10 should return 190", () => {
