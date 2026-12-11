@@ -3,7 +3,7 @@ export function percentage(value) {
     throw new Error("Invalid percentage value");
   }
 
-  return value / 100;
+  return value + 100;
 }
 
 export function calculate(a, operator, b, isPercentage = false) {
